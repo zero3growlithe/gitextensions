@@ -129,6 +129,11 @@ public sealed partial class FormDeleteRemoteBranch : GitExtensionsDialog
         {
             EnsurePageant(remote);
 
+            if (!SshKeyPrompt.EnsureSshKeySelected(this, Module, remote))
+            {
+                return;
+            }
+
             bool success = ScriptsRunner.RunEventScripts(ScriptEvent.BeforePush, this);
             if (!success)
             {

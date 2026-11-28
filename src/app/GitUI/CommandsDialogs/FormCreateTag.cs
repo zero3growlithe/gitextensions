@@ -4,6 +4,7 @@ using GitCommands.Git.Tag;
 using GitExtensions.Extensibility;
 using GitExtensions.Extensibility.Git;
 using GitUI.HelperDialogs;
+using GitUI.Infrastructure;
 using GitUI.ScriptsEngine;
 using ResourceManager;
 
@@ -108,6 +109,11 @@ public sealed partial class FormCreateTag : GitModuleForm
 
     private void PushTag(string tagName)
     {
+        if (!SshKeyPrompt.EnsureSshKeySelected(this, Module, _currentRemote))
+        {
+            return;
+        }
+
         ArgumentString pushCmd = Commands.PushTag(_currentRemote, tagName, false);
 
         bool success = ScriptsRunner.RunEventScripts(ScriptEvent.BeforePush, this);
