@@ -420,6 +420,11 @@ public sealed partial class FormPull : GitExtensionsDialog
 
         string source = CalculateSource();
 
+        if (!SshKeyPrompt.EnsureSshKeySelected(owner, Module, source))
+        {
+            return DialogResult.No;
+        }
+
         if (!CalculateLocalBranch(source, out string? curLocalBranch, out string? curRemoteBranch))
         {
             return DialogResult.No;

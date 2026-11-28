@@ -158,7 +158,8 @@ public static partial class Commands
     /// <para><c>False</c>: --no-single-branch.</para>
     /// <para><c>NULL</c>: don't pass any such param to git.</para>
     /// </param>
-    public static ArgumentString Clone(string fromPath, string toPath, Func<string?, string?> getPathForGitExecution, bool central = false, bool initSubmodules = false, string? branch = "", int? depth = null, bool? isSingleBranch = null)
+    /// <param name="sshKeyPath">The SSH private key to clone with, or <c>NULL</c> to use the default SSH key.</param>
+    public static ArgumentString Clone(string fromPath, string toPath, Func<string?, string?> getPathForGitExecution, bool central = false, bool initSubmodules = false, string? branch = "", int? depth = null, bool? isSingleBranch = null, string? sshKeyPath = null)
     {
         fromPath = fromPath.Trim();
         if (PathUtil.IsLocalFile(fromPath))
@@ -184,6 +185,7 @@ public static partial class Commands
             "--progress",
             { branch is null, "--no-checkout" },
             { !string.IsNullOrEmpty(branch), $"--branch {branch}" },
+            { !string.IsNullOrEmpty(sshKeyPath), $"-c {SshKeyHelper.SshCommandSettingName}={SshKeyHelper.BuildSshCommand(sshKeyPath!).Quote()}" },
             fromPath.Quote(),
             toPath.Quote()
         };

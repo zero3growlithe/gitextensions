@@ -7,6 +7,7 @@ using GitExtensions.Extensibility.Git;
 using GitExtUtils;
 using GitExtUtils.GitUI.Theming;
 using GitUI.HelperDialogs;
+using GitUI.Infrastructure;
 using Microsoft;
 using ResourceManager;
 
@@ -221,12 +222,19 @@ public partial class FormClone : GitExtensionsDialog
             // currently open module which may live on a different subsystem.
             IGitUICommands destUICommands = UICommands.WithWorkingDirectory(dirTo);
 
+            string? sshKeyPath = null;
+            if (SshKeyHelper.IsSshUrl(_NO_TRANSLATE_From.Text)
+                && !FormChooseSshKey.TrySelectKey(this, _NO_TRANSLATE_From.Text.Trim(), AppSettings.LastSshKey, out sshKeyPath))
+            {
+                return;
+            }
+
             ArgumentString cloneCmd = Commands.Clone(_NO_TRANSLATE_From.Text,
                 dirTo,
                 destUICommands.Module.GetPathForGitExecution,
                 CentralRepository.Checked,
                 cbIntializeAllSubmodules.Checked,
-                branch, depth, isSingleBranch);
+                branch, depth, isSingleBranch, sshKeyPath);
             using (FormRemoteProcess fromProcess = new(destUICommands, cloneCmd))
             {
                 string sourceRepo = PathUtil.IsLocalFile(_NO_TRANSLATE_From.Text)
@@ -247,10 +255,19 @@ public partial class FormClone : GitExtensionsDialog
                 await RepositoryHistoryManager.Locals.AddAsMostRecentAsync(dirTo);
             });
 
-            if (!string.IsNullOrEmpty(_puttySshKey))
+            if (!string.IsNullOrEmpty(_puttySshKey) || !string.IsNullOrEmpty(sshKeyPath))
             {
                 GitModule clonedGitModule = new(UICommands.GetRequiredService<IGitExecutorProvider>(), dirTo);
-                clonedGitModule.SetSetting(string.Format(SettingKeyString.RemotePuttySshKey, "origin"), _puttySshKey);
+
+                if (!string.IsNullOrEmpty(_puttySshKey))
+                {
+                    clonedGitModule.SetSetting(string.Format(SettingKeyString.RemotePuttySshKey, "origin"), _puttySshKey);
+                }
+
+                if (!string.IsNullOrEmpty(sshKeyPath))
+                {
+                    SshKeyPrompt.ApplySshKey(clonedGitModule, sshKeyPath);
+                }
             }
 
             if (_openedFromProtocolHandler && AskIfNewRepositoryShouldBeOpened(dirTo))

@@ -331,6 +331,11 @@ public partial class FormPush : GitModuleForm
             remote = selectedRemoteName.Trim();
         }
 
+        if (!SshKeyPrompt.EnsureSshKeySelected(owner, Module, destination))
+        {
+            return false;
+        }
+
         string pushCmd;
         if (TabControlTagBranch.SelectedTab == BranchTab)
         {

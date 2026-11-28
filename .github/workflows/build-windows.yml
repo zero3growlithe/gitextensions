@@ -3,7 +3,7 @@ name: Build Windows portable
 on:
   workflow_dispatch:
   push:
-    branches: [feature/side-by-side-staged-unstaged]
+    branches: [feature/side-by-side-staged-unstaged, feature/ssh-key-selection]
 
 jobs:
   build:

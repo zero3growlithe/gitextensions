@@ -317,6 +317,15 @@ public static partial class AppSettings
         set => WriteStringRegValue("gitssh", value);
     }
 
+    /// <summary>
+    ///  Gets or sets the SSH private key the user selected last, offered as the default when asking for a key.
+    /// </summary>
+    public static string LastSshKey
+    {
+        get => ReadStringRegValue("lastsshkey", "");
+        set => WriteStringRegValue("lastsshkey", value ?? "");
+    }
+
     public static bool AlwaysShowAllCommands
     {
         get => ReadBoolRegKey("AlwaysShowAllCommands", false);
