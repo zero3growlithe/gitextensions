@@ -24,6 +24,9 @@ public sealed partial class FormChooseSshKey : GitExtensionsForm
 
         lblUrl.Text = url;
 
+        // Key paths are long, so widen the drop-down past the control width.
+        comboBoxKeys.DropDownWidth = comboBoxKeys.Width * 2;
+
         comboBoxKeys.Items.Add(_defaultKeyText.Text);
 
         foreach (string key in keys)
