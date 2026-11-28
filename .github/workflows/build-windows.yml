@@ -32,7 +32,7 @@ jobs:
 
       - name: Publish (framework-dependent like upstream; CreatePortable auto-zips)
         shell: pwsh
-        run: dotnet publish -c Release --verbosity q --nologo /p:ContinuousIntegrationBuild=true /p:ErrorOnDuplicatePublishOutputFiles=false -p:NuGetAudit=false
+        run: dotnet publish -c Release --verbosity q --nologo /p:ContinuousIntegrationBuild=true /p:ErrorOnDuplicatePublishOutputFiles=false -p:NuGetAudit=false -p:SkipMsi=true
 
       - name: Upload portable archive
         uses: actions/upload-artifact@v4
