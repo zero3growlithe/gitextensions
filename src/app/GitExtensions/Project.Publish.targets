@@ -160,6 +160,8 @@
 
     <ItemGroup>
       <NativeAssemblies Include="$([MSBuild]::NormalizePath('$(ArtifactsBinDir)', 'GitExtSshAskPass'))\*.dll" />
+      <!-- The SSH askpass helper is an executable; without it in the portable package ssh cannot prompt for a key passphrase -->
+      <NativeAssemblies Include="$([MSBuild]::NormalizePath('$(ArtifactsBinDir)', 'GitExtSshAskPass'))\*.exe" />
       <NativeAssemblies Include="$([MSBuild]::NormalizePath('$(ArtifactsBinDir)', 'GitExtensionsShellEx'))\*.dll" />
     </ItemGroup>
 
