@@ -476,6 +476,27 @@ public static partial class AppSettings
     /// <summary>Gets a value indicating whether the commit dialog should show the staged and unstaged lists side by side (left of the diff) instead of stacked.</summary>
     public static ISetting<bool> CommitDialogSideBySideFileLists { get; } = Setting.Create(DialogSettingsPath, nameof(CommitDialogSideBySideFileLists), false);
 
+    /// <summary>
+    ///  Gets or sets the share of the commit dialog's file list area taken by the unstaged list while the
+    ///  staged and unstaged lists are stacked (per-mille, 100..900). The splitter means a height in this
+    ///  orientation and a width in the other one, so each orientation keeps its own ratio.
+    /// </summary>
+    public static int CommitDialogStagedSplitStackedPerMille
+    {
+        get => GetInt("commitDialogStagedSplitStackedPerMille", 450);
+        set => SetInt("commitDialogStagedSplitStackedPerMille", value);
+    }
+
+    /// <summary>
+    ///  Gets or sets the share of the commit dialog's file list area taken by the unstaged list while the
+    ///  staged and unstaged lists are side by side (per-mille, 100..900).
+    /// </summary>
+    public static int CommitDialogStagedSplitSideBySidePerMille
+    {
+        get => GetInt("commitDialogStagedSplitSideBySidePerMille", 500);
+        set => SetInt("commitDialogStagedSplitSideBySidePerMille", value);
+    }
+
     public static bool CommitDialogShowOnlyMyMessages
     {
         get => GetBool("commitDialogShowOnlyMyMessages", false);

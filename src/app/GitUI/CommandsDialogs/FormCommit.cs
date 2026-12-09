@@ -142,6 +142,9 @@ public sealed partial class FormCommit : GitModuleForm
     private readonly CancellationTokenSequence _interactiveAddSequence = new();
     private readonly CancellationTokenSequence _viewChangesSequence = new();
     private readonly SplitterManager _splitterManager = new(new AppSettingsPath("CommitDialog"));
+
+    /// <summary>Set while the staged/unstaged splitter is positioned by code, to not store that as a user drag.</summary>
+    private bool _applyingStagedSplitterRatio;
     private readonly Subject<string> _selectionFilterSubject = new();
     private readonly IFullPathResolver _fullPathResolver;
     private readonly List<string> _formattedLines = [];
@@ -217,6 +220,7 @@ public sealed partial class FormCommit : GitModuleForm
         CommitAndPush.Text = _commitAndPush.Text;
 
         splitRight.Panel2MinSize = DpiUtil.Scale(100);
+        ConfigureStagedSplitter();
 
         _commitMessageManager = new CommitMessageManager(this, Module.WorkingDirGitDir, Module.CommitEncoding, commitMessage);
 
@@ -472,13 +476,20 @@ public sealed partial class FormCommit : GitModuleForm
     {
         _splitterManager.AddSplitter(splitMain, nameof(splitMain));
         _splitterManager.AddSplitter(splitRight, nameof(splitRight));
-        _splitterManager.AddSplitter(splitLeft, nameof(splitLeft));
+
+        // splitLeft is deliberately not registered with the SplitterManager: it stores one pixel
+        // distance per splitter, but that distance is a height while the lists are stacked and a
+        // width while they are side by side. Restoring a stacked height as a width squeezes one of
+        // the two lists into a sliver. It keeps its own per-mille ratio per orientation instead.
         ApplyStagedLayout();
         _splitterManager.RestoreSplitters();
     }
 
     protected override void OnShown(EventArgs e)
     {
+        // The split container only has its real size once the dialog is shown.
+        ApplyStagedSplitterRatio();
+
         if (!_initialized)
         {
             Initialize();
@@ -2832,19 +2843,115 @@ public sealed partial class FormCommit : GitModuleForm
         Orientation orientation = sideBySide ? Orientation.Vertical : Orientation.Horizontal;
         if (splitLeft.Orientation != orientation)
         {
-            splitLeft.Orientation = orientation;
+            // Changing the orientation also changes the splitter distance and raises SplitterMoved;
+            // that is not a drag by the user, so it must not overwrite the stored ratio.
+            _applyingStagedSplitterRatio = true;
+            try
+            {
+                splitLeft.Orientation = orientation;
+            }
+            finally
+            {
+                _applyingStagedSplitterRatio = false;
+            }
         }
 
         tsmiVerticalStagedLayout.Checked = sideBySide;
+
+        // Re-balance the two lists for the orientation that is now in use.
+        ApplyStagedSplitterRatio();
     }
 
     private void tsmiVerticalStagedLayout_Click(object sender, EventArgs e)
     {
         AppSettings.CommitDialogSideBySideFileLists.Value = !AppSettings.CommitDialogSideBySideFileLists.Value;
         ApplyStagedLayout();
+    }
 
-        // Re-balance the two file lists evenly after flipping the orientation.
-        splitLeft.SplitterDistance = splitLeft.Width / 2;
+    /// <summary>
+    /// Keeps either of the two file lists from being squeezed into a sliver: the unstaged list keeps
+    /// a pixel share of the splitter's current dimension instead of inheriting the distance of the
+    /// other orientation (or of an earlier window size).
+    /// </summary>
+    private void ConfigureStagedSplitter()
+    {
+        try
+        {
+            // FixedPanel.Panel1 stops the split container from recomputing the distance from a ratio
+            // captured while the form was still at its design size on every later layout pass.
+            splitLeft.FixedPanel = FixedPanel.Panel1;
+            splitLeft.Panel1MinSize = DpiUtil.Scale(80);
+            splitLeft.Panel2MinSize = DpiUtil.Scale(80);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A very small window cannot hold both minimum sizes; the defaults stay in place.
+        }
+
+        splitLeft.SplitterMoved += SplitLeft_SplitterMoved;
+    }
+
+    /// <summary>Applies the stored share of the unstaged list for the orientation currently in use.</summary>
+    private void ApplyStagedSplitterRatio()
+    {
+        bool sideBySide = splitLeft.Orientation == Orientation.Vertical;
+        int storedPerMille = sideBySide ? AppSettings.CommitDialogStagedSplitSideBySidePerMille : AppSettings.CommitDialogStagedSplitStackedPerMille;
+        int perMille = Math.Clamp(storedPerMille, 100, 900);
+
+        int available = (sideBySide ? splitLeft.Width : splitLeft.Height) - splitLeft.SplitterWidth;
+        int minimum = Math.Max(splitLeft.Panel1MinSize, 1);
+        int maximum = available - splitLeft.Panel2MinSize;
+        if (available <= 0 || maximum <= minimum)
+        {
+            // The container has no usable size yet; the first real layout applies the ratio.
+            return;
+        }
+
+        int distance = Math.Clamp(available * perMille / 1000, minimum, maximum);
+        if (distance == splitLeft.SplitterDistance)
+        {
+            return;
+        }
+
+        _applyingStagedSplitterRatio = true;
+        try
+        {
+            splitLeft.SplitterDistance = distance;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Not laid out yet, the next layout pass applies the ratio.
+        }
+        finally
+        {
+            _applyingStagedSplitterRatio = false;
+        }
+    }
+
+    /// <summary>Stores the share of the unstaged list for the orientation currently in use.</summary>
+    private void SplitLeft_SplitterMoved(object? sender, SplitterEventArgs e)
+    {
+        if (_applyingStagedSplitterRatio)
+        {
+            return;
+        }
+
+        bool sideBySide = splitLeft.Orientation == Orientation.Vertical;
+        int available = (sideBySide ? splitLeft.Width : splitLeft.Height) - splitLeft.SplitterWidth;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        int perMille = Math.Clamp(splitLeft.SplitterDistance * 1000 / available, 50, 950);
+        if (sideBySide)
+        {
+            AppSettings.CommitDialogStagedSplitSideBySidePerMille = perMille;
+        }
+        else
+        {
+            AppSettings.CommitDialogStagedSplitStackedPerMille = perMille;
+        }
     }
 
     private void Options_DropDownOpening(object sender, EventArgs e)

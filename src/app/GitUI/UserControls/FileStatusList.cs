@@ -1077,16 +1077,27 @@ public sealed partial class FileStatusList : GitModuleControl
     }
 
     /// <summary>
-    /// Collapses path-folder nodes that were collapsed before the rebuild; the built-in
-    /// ExpandCollapseState logic (which expands everything for single-group lists) has
-    /// already run, so this only restores the user's manual collapsing.
+    /// Applies the folder expansion state captured before the rebuild to the rebuilt tree, level by
+    /// level (nodes are visited parents first): folders that were open are opened again and folders
+    /// that were closed are collapsed, whatever the built-in ExpandCollapseState logic decided.
     /// </summary>
     private void RestoreExpandedFolderPaths(HashSet<string> expandedFolderPaths)
     {
         foreach (TreeNode node in FileStatusListView.Items())
         {
-            if (node.Nodes.Count > 0 && node.Tag is RelativePath relativePath && node.IsExpanded
-                && !expandedFolderPaths.Contains(relativePath.Value))
+            if (node.Nodes.Count == 0 || node.Tag is not RelativePath relativePath)
+            {
+                continue;
+            }
+
+            if (expandedFolderPaths.Contains(relativePath.Value))
+            {
+                if (!node.IsExpanded)
+                {
+                    node.Expand();
+                }
+            }
+            else if (node.IsExpanded)
             {
                 node.Collapse(ignoreChildren: false);
             }
@@ -1175,7 +1186,13 @@ public sealed partial class FileStatusList : GitModuleControl
         // Snapshot the folder expansion state BEFORE the tree is cleared: the loading
         // routine runs first (SetDiffs*), so UpdateFileStatusListView's own snapshot
         // would always see an empty tree and every refresh would re-expand folders.
-        _pendingExpandedFolderPaths = SnapshotExpandedFolderPaths();
+        // A tree that is already clear (a reload started and cancelled twice in a row, or a
+        // refresh that only got as far as this method) must not replace the snapshot with an
+        // empty set: that would fold every folder the user had opened.
+        if (FileStatusListView.Nodes.Count > 0 || _pendingExpandedFolderPaths is null)
+        {
+            _pendingExpandedFolderPaths = SnapshotExpandedFolderPaths();
+        }
 
         NoFiles.Visible = false;
         int top = GetFileStatusListTop(cboFilterComboBox.Visible);
