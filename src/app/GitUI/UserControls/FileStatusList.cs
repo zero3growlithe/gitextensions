@@ -54,7 +54,7 @@ public sealed partial class FileStatusList : GitModuleControl
     private bool _isFileTreeMode = false;
     private bool _mouseEntered;
     private Rectangle _dragBoxFromMouseDown;
-    private HashSet<string>? _pendingExpandedFolderPaths;
+    private Dictionary<string, bool>? _folderExpansionByPath;
     private IDisposable? _selectedIndexChangeSubscription;
     private IDisposable? _diffListSortSubscription;
     private DrawFailureState _drawFailureState = DrawFailureState.None;
@@ -1058,31 +1058,45 @@ public sealed partial class FileStatusList : GitModuleControl
     }
 
     /// <summary>
-    /// Collects the paths of currently expanded path-folder nodes (Tag is RelativePath)
-    /// so the expansion state survives a list rebuild (stage/unstage refresh).
+    /// Records which path-folder nodes (Tag is RelativePath) are open, so the tree looks identical
+    /// after the next rebuild (stage/unstage refresh).
     /// </summary>
-    private HashSet<string> SnapshotExpandedFolderPaths()
+    /// <remarks>
+    /// The state is kept until a populated tree replaces it: an empty tree teaches nothing, and a
+    /// reload that starts from an already cleared tree (two refreshes in a row, one cancelled) must
+    /// not fold every folder the user had opened.
+    /// </remarks>
+    private void CaptureFolderExpansion()
     {
-        HashSet<string> expanded = new(StringComparer.Ordinal);
+        if (FileStatusListView.Nodes.Count == 0)
+        {
+            return;
+        }
 
+        Dictionary<string, bool> folderExpansionByPath = new(StringComparer.Ordinal);
         foreach (TreeNode node in FileStatusListView.Items())
         {
-            if (node.IsExpanded && node.Tag is RelativePath relativePath)
+            if (node.Nodes.Count > 0 && node.Tag is RelativePath relativePath)
             {
-                expanded.Add(relativePath.Value);
+                folderExpansionByPath[relativePath.Value] = node.IsExpanded;
             }
         }
 
-        return expanded;
+        _folderExpansionByPath = folderExpansionByPath;
     }
 
     /// <summary>
-    /// Applies the folder expansion state captured before the rebuild to the rebuilt tree, level by
-    /// level (nodes are visited parents first): folders that were open are opened again and folders
-    /// that were closed are collapsed, whatever the built-in ExpandCollapseState logic decided.
+    /// Opens and closes the path-folder nodes of the rebuilt tree the way they were before the
+    /// rebuild, whatever the built-in ExpandCollapseState logic decided. Nodes are visited parents
+    /// first, and only their own level is touched, so every folder gets its own state.
     /// </summary>
-    private void RestoreExpandedFolderPaths(HashSet<string> expandedFolderPaths)
+    private void ApplyFolderExpansion()
     {
+        if (_folderExpansionByPath is null)
+        {
+            return;
+        }
+
         foreach (TreeNode node in FileStatusListView.Items())
         {
             if (node.Nodes.Count == 0 || node.Tag is not RelativePath relativePath)
@@ -1090,7 +1104,12 @@ public sealed partial class FileStatusList : GitModuleControl
                 continue;
             }
 
-            if (expandedFolderPaths.Contains(relativePath.Value))
+            if (!_folderExpansionByPath.TryGetValue(relativePath.Value, out bool wasExpanded))
+            {
+                continue;
+            }
+
+            if (wasExpanded)
             {
                 if (!node.IsExpanded)
                 {
@@ -1099,7 +1118,7 @@ public sealed partial class FileStatusList : GitModuleControl
             }
             else if (node.IsExpanded)
             {
-                node.Collapse(ignoreChildren: false);
+                node.Collapse(ignoreChildren: true);
             }
         }
     }
@@ -1183,16 +1202,10 @@ public sealed partial class FileStatusList : GitModuleControl
             SetupUnifiedDiffListSorting();
         }
 
-        // Snapshot the folder expansion state BEFORE the tree is cleared: the loading
-        // routine runs first (SetDiffs*), so UpdateFileStatusListView's own snapshot
-        // would always see an empty tree and every refresh would re-expand folders.
-        // A tree that is already clear (a reload started and cancelled twice in a row, or a
-        // refresh that only got as far as this method) must not replace the snapshot with an
-        // empty set: that would fold every folder the user had opened.
-        if (FileStatusListView.Nodes.Count > 0 || _pendingExpandedFolderPaths is null)
-        {
-            _pendingExpandedFolderPaths = SnapshotExpandedFolderPaths();
-        }
+        // Remember the folder expansion state BEFORE the tree is cleared: the loading routine runs
+        // first (SetDiffs*), so the update would otherwise see an empty tree and fall back to the
+        // default expansion of every folder.
+        CaptureFolderExpansion();
 
         NoFiles.Visible = false;
         int top = GetFileStatusListTop(cboFilterComboBox.Visible);
@@ -1232,11 +1245,9 @@ public sealed partial class FileStatusList : GitModuleControl
 
         SetFileStatusListVisibility(showNoFiles: !filesPresent && items.Count <= 1 && !_isFileTreeMode);
 
-        // Prefer the snapshot taken in FileStatusListLoading BEFORE the tree was cleared
-        // (SetDiffs* path). When absent, the tree still holds the previous state here
-        // (filter / in-place updates), so snapshot it now.
-        HashSet<string> expandedFolderPaths = Interlocked.Exchange(ref _pendingExpandedFolderPaths, null)
-            ?? SnapshotExpandedFolderPaths();
+        // On the SetDiffs* path the tree was already captured and cleared by FileStatusListLoading;
+        // an in-place update (filter, grep) still has the previous tree here, so capture it now.
+        CaptureFolderExpansion();
 
         try
         {
@@ -1268,7 +1279,7 @@ public sealed partial class FileStatusList : GitModuleControl
                 }
             }
 
-            RestoreExpandedFolderPaths(expandedFolderPaths);
+            ApplyFolderExpansion();
 
             switch (FileStatusListView.Nodes.Count)
             {
