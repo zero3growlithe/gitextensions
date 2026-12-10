@@ -66,6 +66,14 @@
     <Compile Include="$(RepoRoot)\CommonAssemblyInfo.cs" Link="Properties\CommonAssemblyInfo.cs" />
   </ItemGroup>
 
+  <!-- Advisories raised against packages the .NET SDK itself injects (SourceLink and the AOT compiler),
+       which cannot be upgraded from here. Without these the audit fails the build through
+       TreatWarningsAsErrors. Remove the entries once the SDK ships fixed versions. -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-23fw-v26w-5fgq" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-p3jp-9v83-76w9" />
+  </ItemGroup>
+
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)eng\stylecop.json">
       <Link>stylecop.json</Link>
