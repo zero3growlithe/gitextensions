@@ -1300,6 +1300,7 @@ partial class FileStatusList
         tsmiOpenWorkingDirectoryFileWith.Visible = canOpenFile;
 
         bool canIgnoreFiles = selectionInfo.IsAnyItemWorkTree && !isSubmodule;
+
         // Also offered for several files at once and for a selected folder, whose files are removed from
         // the index recursively (see StopTracking_Click).
         bool canStopTracking = canIgnoreFiles && selectionInfo.IsAnyTracked;
