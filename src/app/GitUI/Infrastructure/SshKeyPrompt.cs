@@ -29,6 +29,13 @@ public static class SshKeyPrompt
     /// </remarks>
     public static bool EnsureSshKeySelected(IWin32Window? owner, IGitModule module, string? remoteOrUrl)
     {
+        // plink takes the key from Pageant or from the remote's PuTTY key, never from the git settings
+        // stored here, so there is nothing to ask for.
+        if (GitSshHelpers.IsPlink)
+        {
+            return true;
+        }
+
         string? url = ResolveSshUrl(module, remoteOrUrl);
         if (url is null)
         {

@@ -1173,18 +1173,33 @@ partial class FileStatusList
 
     private void StopTracking_Click(object sender, EventArgs e)
     {
-        if (SelectedGitItem?.Name is not string filename)
+        // Works for one file, for a multi selection and for a selected folder: SelectedItems already
+        // resolves a folder node to every file below it. Index entries and submodules are left alone,
+        // "Stop tracking" only removes work tree files from the index.
+        string[] filenames = [.. SelectedItems
+            .Select(item => item.Item)
+            .Where(item => item.IsTracked && item.Staged != StagedStatus.Index && !item.IsSubmodule)
+            .Select(item => item.Name)
+            .Distinct()];
+        if (filenames.Length == 0)
         {
             return;
         }
 
-        if (Module.StopTrackingFile(filename))
+        bool succeeded = Module.StopTrackingFiles(filenames);
+        RequestRefresh();
+
+        if (!succeeded)
         {
-            RequestRefresh();
+            MessageBoxes.Show(string.Format(_stopTrackingFail.Text, DescribeStopTrackingTargets(filenames)), TranslatedStrings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
-        else
+
+        static string DescribeStopTrackingTargets(string[] filenames)
         {
-            MessageBoxes.Show(string.Format(_stopTrackingFail.Text, filename), TranslatedStrings.Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            const int maxListedNames = 10;
+            return filenames.Length <= maxListedNames
+                ? string.Join(Environment.NewLine, filenames)
+                : string.Join(Environment.NewLine, filenames.Take(maxListedNames)) + Environment.NewLine + "…";
         }
     }
 
@@ -1285,7 +1300,9 @@ partial class FileStatusList
         tsmiOpenWorkingDirectoryFileWith.Visible = canOpenFile;
 
         bool canIgnoreFiles = selectionInfo.IsAnyItemWorkTree && !isSubmodule;
-        bool canStopTracking = isSingleFile && selectionInfo.IsAnyTracked;
+        // Also offered for several files at once and for a selected folder, whose files are removed from
+        // the index recursively (see StopTracking_Click).
+        bool canStopTracking = canIgnoreFiles && selectionInfo.IsAnyTracked;
 
         sepIgnore.Visible = canIgnoreFiles || canStopTracking;
 

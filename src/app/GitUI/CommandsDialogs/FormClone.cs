@@ -223,7 +223,9 @@ public partial class FormClone : GitExtensionsDialog
             IGitUICommands destUICommands = UICommands.WithWorkingDirectory(dirTo);
 
             string? sshKeyPath = null;
-            if (SshKeyHelper.IsSshUrl(_NO_TRANSLATE_From.Text)
+            // PuTTY uses Pageant or the PuTTY key chosen above, so the OpenSSH key is not asked for.
+            if (!GitSshHelpers.IsPlink
+                && SshKeyHelper.IsSshUrl(_NO_TRANSLATE_From.Text)
                 && !FormChooseSshKey.TrySelectKey(this, _NO_TRANSLATE_From.Text.Trim(), AppSettings.LastSshKey, out sshKeyPath))
             {
                 return;

@@ -4010,13 +4010,36 @@ public sealed partial class GitModule : IGitModule
     }
 
     public bool StopTrackingFile(string filename)
+        => StopTrackingFiles([filename]);
+
+    /// <inheritdoc />
+    public bool StopTrackingFiles(IReadOnlyList<string> filenames)
     {
-        GitArgumentBuilder args = new("rm")
+        if (filenames.Count == 0)
         {
-            "--cached",
-            filename.ToPosixPath().Quote()
-        };
-        return GitExecutable.Execute(args, throwOnErrorExit: false).ExitedSuccessfully;
+            return true;
+        }
+
+        bool allSucceeded = true;
+
+        // A folder selection resolves to every file below it, so the paths go out in batches instead of
+        // one git process per file (and the command line stays below the Windows limit).
+        foreach (string[] batch in filenames.Chunk(64))
+        {
+            GitArgumentBuilder args = new("rm")
+            {
+                "--cached",
+                "--"
+            };
+            foreach (string filename in batch)
+            {
+                args.Add(filename.ToPosixPath().Quote());
+            }
+
+            allSucceeded &= GitExecutable.Execute(args, throwOnErrorExit: false).ExitedSuccessfully;
+        }
+
+        return allSucceeded;
     }
 
     /// <summary>

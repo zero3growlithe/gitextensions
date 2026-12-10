@@ -422,6 +422,13 @@ public interface IGitModule
     bool StopTrackingFile(string filename);
 
     /// <summary>
+    ///  Stops tracking the given files: they are removed from the index but stay on disk.
+    /// </summary>
+    /// <param name="filenames">The paths of the files to stop tracking.</param>
+    /// <returns><see langword="true"/> if every file was removed from the index; otherwise, <see langword="false"/>.</returns>
+    public bool StopTrackingFiles(IReadOnlyList<string> filenames);
+
+    /// <summary>
     ///  Set/unset whether given files are assumed unchanged by git-status.
     /// </summary>
     /// <param name="files">The list of files to set the status for.</param>

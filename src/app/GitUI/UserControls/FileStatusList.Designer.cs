@@ -163,7 +163,9 @@ partial class FileStatusList
         FileStatusListView.Location = new Point(0, 46);
         FileStatusListView.Margin = new Padding(0);
         FileStatusListView.Name = "FileStatusListView";
-        FileStatusListView.ShowRootLines = false;
+        // ShowRootLines also decides whether the root nodes get a plus/minus button, so it stays on
+        // for every mode: without it folders at the top of a list could not be folded.
+        FileStatusListView.ShowRootLines = true;
         FileStatusListView.Size = new Size(682, 439);
         FileStatusListView.TabIndex = 9;
         FileStatusListView.BeforeExpand += FileStatusListView_BeforeExpand;
